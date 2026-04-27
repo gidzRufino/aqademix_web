@@ -1,0 +1,440 @@
+---
+import ParticlesBg from "../components/ParticlesBg";
+const { title = "Xyon Company" } = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="../../public/favicon.ico" />
+  <title>{title}</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+</head>
+
+<body>
+
+<!-- BACKGROUND -->
+<div class="bg-base"></div>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<!-- ORBS -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- CURSOR -->
+<div id="cursor"></div>
+
+<!-- NAV INDICATOR (APPLE STYLE) -->
+<div id="navIndicator"></div>
+
+<!-- FLASH -->
+<div id="flash"></div>
+
+<ParticlesBg client:load />
+
+<main class="page">
+  <slot />
+</main>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+  
+    const navbar = document.querySelector(".navbar, nav");
+    const links = [...document.querySelectorAll(".nav-link, .links a")];
+    const sections = [...document.querySelectorAll("section[id]")];
+  
+    const cursor = document.getElementById("cursor");
+    const indicator = document.getElementById("navIndicator");
+    const flash = document.getElementById("flash");
+  
+    /* =====================================================
+    SPATIAL STATE ENGINE
+    ===================================================== */
+    let activeId = "";
+    let scrollY = window.scrollY;
+    let lastScrollY = scrollY;
+  
+    let mouseX = 0, mouseY = 0;
+    let cx = 0, cy = 0;
+  
+    let depth = 0;     // scroll-based Z illusion
+    let velocity = 0;
+  
+    let ticking = false;
+  
+    /* =====================================================
+    SECTION DETECTION (SPATIAL ANCHORING)
+    ===================================================== */
+    const getActive = () => {
+      const pos = scrollY + window.innerHeight * 0.45;
+  
+      let current = sections[0];
+      for (const s of sections) {
+        if (s.offsetTop <= pos) current = s;
+      }
+      return current.id;
+    };
+  
+    /* =====================================================
+    ACTIVE STATE
+    ===================================================== */
+    const setActive = (id) => {
+      if (id === activeId) return;
+      activeId = id;
+  
+      links.forEach(l => {
+        const t = l.getAttribute("href")?.replace("#", "");
+        l.classList.toggle("active", t === id);
+      });
+  
+      moveIndicator(id);
+      triggerFlash();
+    };
+  
+    const triggerFlash = () => {
+      if (!flash) return;
+      flash.classList.add("active");
+      setTimeout(() => flash.classList.remove("active"), 120);
+    };
+  
+    /* =====================================================
+    SPATIAL INDICATOR (FLOATING IN DEPTH FIELD)
+    ===================================================== */
+    let ix = 0, iw = 0;
+  
+    const moveIndicator = (id) => {
+      const el = links.find(l =>
+        l.getAttribute("href")?.replace("#", "") === id
+      );
+  
+      if (!el || !indicator) return;
+  
+      const r = el.getBoundingClientRect();
+  
+      ix = r.left;
+      iw = r.width;
+    };
+  
+    const animateIndicator = () => {
+      const cx = parseFloat(indicator.dataset.x || 0);
+      const cw = parseFloat(indicator.dataset.w || 0);
+  
+      const nx = cx + (ix - cx) * 0.12;
+      const nw = cw + (iw - cw) * 0.12;
+  
+      indicator.dataset.x = nx;
+      indicator.dataset.w = nw;
+  
+      const stretch = 1 + Math.min(Math.abs(velocity) / 90, 0.25);
+  
+      indicator.style.width = (nw * stretch) + "px";
+      indicator.style.transform = `
+        translateX(${nx}px)
+        scaleY(${stretch})
+      `;
+  
+      requestAnimationFrame(animateIndicator);
+    };
+  
+    animateIndicator();
+  
+    /* =====================================================
+    SPATIAL NAVBAR ENGINE (3D ILLUSION CORE)
+    ===================================================== */
+    const updateSpatial = () => {
+  
+      scrollY = window.scrollY;
+      velocity = scrollY - lastScrollY;
+      lastScrollY = scrollY;
+  
+      depth = scrollY * 0.02; // fake Z-axis
+  
+      const speed = Math.min(Math.abs(velocity) / 30, 1);
+  
+      if (!navbar) return;
+  
+      /* -----------------------------------------------------
+      1. SPATIAL FLOATING LAYER
+      ----------------------------------------------------- */
+      const floatZ = Math.sin(depth * 0.02) * 6;
+  
+      navbar.style.transform = `
+        translateY(${velocity > 0 ? -floatZ : floatZ}px)
+        scale(${scrollY > 80 ? 0.985 : 1})
+        perspective(1000px)
+        rotateX(${Math.min(speed * 2, 2)}deg)
+      `;
+  
+      /* -----------------------------------------------------
+      2. GLASS DEPTH FIELD
+      ----------------------------------------------------- */
+      navbar.style.backdropFilter = `
+        blur(${10 + speed * 18}px)
+        saturate(180%)
+      `;
+  
+      navbar.style.webkitBackdropFilter = navbar.style.backdropFilter;
+  
+      /* -----------------------------------------------------
+      3. LIGHT REFRACTION SHIFT
+      ----------------------------------------------------- */
+      const lightX = (mouseX / window.innerWidth - 0.5) * 10;
+      const lightY = (mouseY / window.innerHeight - 0.5) * 10;
+  
+      navbar.style.boxShadow = `
+        ${lightX}px ${12 + speed * 25}px ${40 + speed * 40}px rgba(0,0,0,${0.08 + speed * 0.1})
+      `;
+  
+      /* -----------------------------------------------------
+      4. GLASS DENSITY
+      ----------------------------------------------------- */
+      navbar.style.background = `
+        rgba(255,255,255,${0.55 + speed * 0.3})
+      `;
+  
+      /* -----------------------------------------------------
+      5. BORDER LIGHTING (SPATIAL EDGE)
+      ----------------------------------------------------- */
+      navbar.style.borderBottom = speed > 0.15
+        ? "1px solid rgba(255,255,255,0.45)"
+        : "1px solid transparent";
+    };
+  
+    /* =====================================================
+    SPATIAL CURSOR FIELD
+    ===================================================== */
+    window.addEventListener("mousemove", (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+  
+    const cursorLoop = () => {
+      cx += (mouseX - cx) * 0.12;
+      cy += (mouseY - cy) * 0.12;
+  
+      cursor.style.transform =
+        `translate3d(${cx - 150}px, ${cy - 150}px, 0)`;
+  
+      requestAnimationFrame(cursorLoop);
+    };
+  
+    cursorLoop();
+  
+    /* =====================================================
+    MAGNETIC SPATIAL LINKS
+    ===================================================== */
+    links.forEach(item => {
+  
+      let x = 0, y = 0;
+      let tx = 0, ty = 0;
+      let active = false;
+  
+      item.addEventListener("mousemove", (e) => {
+        const r = item.getBoundingClientRect();
+  
+        tx = (e.clientX - r.left - r.width / 2) * 0.3;
+        ty = (e.clientY - r.top - r.height / 2) * 0.3;
+  
+        active = true;
+      });
+  
+      item.addEventListener("mouseleave", () => {
+        tx = 0;
+        ty = 0;
+        active = false;
+      });
+  
+      const animate = () => {
+        x += (tx - x) * 0.14;
+        y += (ty - y) * 0.14;
+  
+        item.style.transform =
+          `translate(${x}px, ${y}px) scale(${active ? 1.08 : 1})`;
+  
+        requestAnimationFrame(animate);
+      };
+  
+      animate();
+    });
+  
+    /* =====================================================
+    MASTER SPATIAL LOOP
+    ===================================================== */
+    const loop = () => {
+      if (ticking) return;
+  
+      ticking = true;
+  
+      requestAnimationFrame(() => {
+        setActive(getActive());
+        updateSpatial();
+        ticking = false;
+      });
+    };
+  
+    window.addEventListener("scroll", loop);
+  
+    /* INIT */
+    setActive(getActive());
+    updateSpatial();
+  
+  });
+  </script>
+
+<style>
+/* ================= BASE ================= */
+body {
+  margin: 0;
+  font-family: "Poppins", sans-serif;
+  overflow-x: hidden;
+  background: #f7fbff;
+}
+
+.page { position: relative; z-index: 2; }
+
+/* ================= BACKGROUND ================= */
+.bg-base {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(135deg,#f9fcff,#eef6ff,#f7fbff);
+  z-index: 0;
+}
+
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  opacity: .35;
+  background-image:
+    linear-gradient(to right, rgba(0,0,0,.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,0,0,.04) 1px, transparent 1px);
+  background-size: 45px 45px;
+}
+
+.bg-glow {
+  position: fixed;
+  width: 700px;
+  height: 700px;
+  right: -200px;
+  top: -150px;
+  background: radial-gradient(circle, rgba(11,79,138,.18), transparent 60%);
+  filter: blur(90px);
+}
+
+/* ================= ORBS ================= */
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: .14;
+  animation: float 18s ease-in-out infinite;
+}
+
+.orb-1 { width: 420px; height: 420px; background: #0b4f8a; top: 10%; left: -120px; }
+.orb-2 { width: 320px; height: 320px; background: #f5a623; bottom: 10%; right: -100px; animation-delay: 3s; }
+.orb-3 { width: 260px; height: 260px; background: #3b82c4; top: 40%; right: 10%; animation-delay: 6s; }
+
+/* ================= CURSOR ================= */
+#cursor {
+  position: fixed;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle, rgba(11,79,138,0.12), transparent 60%);
+  will-change: transform;
+}
+
+/* ================= APPLE-STYLE NAV INDICATOR ================= */
+/* #navIndicator {
+  position: fixed;
+  height: 3px;
+  width: 0;
+  background: linear-gradient(90deg, #0b4f8a, #3b82c4);
+  border-radius: 10px;
+  transition: all .35s cubic-bezier(.4,0,.2,1);
+  opacity: 0;
+  z-index: 999;
+} */
+
+#navIndicator {
+  position: fixed;
+  height: 3px;
+  border-radius: 10px;
+  background: linear-gradient(90deg,#0b4f8a,#3b82c4);
+  transition: opacity .2s ease;
+  z-index: 999;
+}
+
+/* ================= NAV ================= */
+.nav-link {
+  position: relative;
+  color: #6b7a92 !important;
+  transition: .25s;
+}
+
+.nav-link.active {
+  color: #1f2d3d !important;
+  font-weight: 500;
+}
+
+/* ================= FLASH ================= */
+#flash {
+  position: fixed;
+  inset: 0;
+  background: white;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 999;
+  transition: .2s;
+}
+
+#flash.active {
+  opacity: .06;
+}
+
+/* ================= ANIMATION ================= */
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-40px); }
+}
+
+.nav-link {
+  display: inline-block;
+  will-change: transform;
+  transition: transform 0.4s ease;
+}
+
+nav,
+.navbar {
+  position: fixed;
+  top: 0;
+  width: 100%;
+  z-index: 1000;
+
+  transition: all 0.3s ease;
+  transform-origin: top;
+}
+
+nav::before,
+.navbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,0.6),
+    transparent
+  );
+  pointer-events: none;
+}
+</style>
+
+</body>
+</html>

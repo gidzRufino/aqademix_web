@@ -1,0 +1,21 @@
+---
+import { client } from "../lib/sanity";
+
+const projects = await client.fetch(`*[_type == "portfolio"]`);
+---
+<section id="portfolio">
+  <div class="container text-center">
+    <h2 class="mb-5">Portfolio</h2>
+
+    <div class="row g-4">
+      {projects.map((p: any) => (
+        <div class="col-md-4">
+          <div class="glass-card">
+            <h6>{p.title}</h6>
+            <p>{p.description}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
